@@ -11,7 +11,7 @@
 <!-- FOCUS:BEGIN -->
 **Focus phase:** 23 — Audit Hardening — findings from the 2026-07-12 project health audit (26 of 33 done · 0 in progress)
 
-**Last shipped:** Task 478 — Update all repository libraries and verify compatibility on 2026-10-31
+**Last shipped:** no recent shipments
 
 **Up next:** Task 360 — Enforce consumer-to-core dependency boundaries and remove accidental reverse edges [D:7/B:6/U:4 → Eff:0.71] ⚠️
 <!-- FOCUS:END -->
@@ -84,7 +84,7 @@
 | Task 429 | ⬜ | 🎁 **multi-agent** · 🐛 ProjectCache is Linux-only: make its runtime prerequisites and tests pass on a macOS operator machine so the architect-seat mix ci gate can go green there [D:4/B:5/U:4 → Eff:1.12?] 📋 |
 | Task 430 | ✅ | 🎁 **contract** · 🐛 Vendor the AGENTS.md generator into the repo so a dispatched agent can regenerate it instead of hand-editing a generated file [D:4/B:7/U:7 → Eff:1.75?] 🚀 |
 | Task 442 | 🔶 | 🎁 **multi-agent** · Add and verify the Kimi adapter in its owning package [D:5/B:5/U:5 → Eff:1.0?] 📋 ⛔ Paused at operator request; resume only on explicit operator instruction. |
-| Task 473 | ✅ | 🎁 **multi-agent** · 🐛 Bound project-cache generation disk usage (no eviction exists) [D:3/B:7/U:8 → Eff:2.5] 🎯 |
+| Task 473 | ✅ | 🎁 **multi-agent** · 🐛 Bound project-cache generation disk usage (no eviction exists) [D:3/B:7/U:8 → Eff:2.5?] 🎯 |
 <!-- TASKS:END -->
 
 ---
@@ -358,7 +358,7 @@
 | Task 460 `[P]` | ⬜ | 🎁 **core-loop** · 🐛 A project without a target branch must not disable Worktree Reclaim for the whole fleet [D:2/B:6/U:6 → Eff:3.0?] 🎯 |
 | Task 462 | ⬜ | 🎁 **reviewer-pair** · 🐛 Stop a reviewer from approving a delivery it authored on an empty implementer diff [D:4/B:8/U:7 → Eff:1.88?] 🚀 |
 | Task 463 | ⬜ | 🎁 **run-history** · 🐛 Never attribute a landed SHA to a failed or unapproved run [D:3/B:7/U:6 → Eff:2.17?] 🎯 |
-| Task 464 | ⬜ | 🎁 **audit-hygiene** · 🐛 Make the test suite refuse to write to a non-test database [D:3/B:9/U:7 → Eff:2.67?] 🎯 |
+| Task 464 | ✅ | 🎁 **audit-hygiene** · 🐛 Make the test suite refuse to write to a non-test database [D:3/B:9/U:7 → Eff:2.67?] 🎯 |
 <!-- TASKS:END -->
 
 ---
@@ -400,7 +400,7 @@
 | Task 428 | ✅ | 🎁 **resilience** · Node-pressure gate samples a naive RSS sum, not memory headroom — switch to MemAvailable and give the mark an env override [D:3/B:5/U:4 → Eff:1.5?] 🚀 |
 | Task 465 | ⬜ | 🎁 **roadmap-writeback** · 🐛 Route audit discovery filings into the separate roadmap repository for split-roadmap projects [D:4/B:6/U:5 → Eff:1.38?] 📋 |
 | Task 466 | ⬜ | 🎁 **audit-hygiene** · 🐛 Injected .cursor/rules/harness-operational.mdc still lands in agent-delivery commits [D:3/B:6/U:6 → Eff:2.0?] 🎯 |
-| Task 478 | ✅ | 🎁 **audit-hygiene** · Update all repository libraries and verify compatibility [D:4/B:7/U:6 → Eff:1.62] 🚀 |
+| Task 478 | ✅ | 🎁 **audit-hygiene** · Update all repository libraries and verify compatibility [D:4/B:7/U:6 → Eff:1.62?] 🚀 |
 <!-- TASKS:END -->
 
 ---

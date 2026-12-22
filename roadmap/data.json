@@ -21706,7 +21706,7 @@
       "id": "464",
       "phase": 22,
       "bundle": "audit-hygiene",
-      "status": "pending",
+      "status": "done",
       "title": "Make the test suite refuse to write to a non-test database",
       "scores": {
         "d": 3,
@@ -21747,9 +21747,12 @@
         "ecto",
         "testing"
       ],
+      "shipped_in": "9c3e4cfd793a5b107d4f60f4d6d698e21c2925b7",
       "body": "What is wrong: the harness test suite writes into the PRODUCTION runtime database. Production harness_runtime holds 44 maintenance_documents rows `settings/maintenance-queue-<uuid>` (all enabled, codex/gpt-6-astra, deadline 60s). 12 `maintenance-queue-<uuid>` projects are registered in the production ProjectRegistry with source {:local, \"/tmp/maintenance-queue\"}.\n\nFixture source, verified 2026-09-29 on main a85a08c8: test/harness/maintenance/queue_test.exs:14-33 (@moduletag :integration) sets repo_enabled true, starts Harness.Repo, registers `maintenance-queue-#{Ecto.UUID.generate()}` from \"/tmp/maintenance-queue\", and calls Maintenance.configure(name, true, 10_080, \"codex\", \"gpt-6-astra\", 60). Those are the exact leaked values. The on_exit at :22-30 only unregisters the project. It was reordered in 1c075ad4 (2026-09-22), whose comment already admits \"Fourteen maintenance-queue-<uuid> projects leaked ... into the live projects table\". The `settings/` document written by Maintenance.configure (lib/harness/maintenance.ex:52, Store.put_many) is never removed, which explains 44 settings rows versus 12 surviving projects.\n\nHow it reaches production, verified in code:\n- config/runtime.exs:5-46 honours HARNESS_DATABASE_URL / DATABASE_URL / HARNESS_DB_NAME in EVERY Mix env, test included, and has no _test guard.\n- docs/hardware.md:187-195: the production node runs with HARNESS_DATABASE_URL pointing at harness_runtime in its systemd environment.\n- deps/harness_agent_adapter/lib/harness/agent_adapter/capabilities.ex:65: agent Ports inherit the BEAM's environment. Only provider auth keys are scrubbed (claude.ex:55).\n- test/test_helper.exs sets no Sandbox mode, and config/config.exs:222-224 only selects the Sandbox pool. Repo-enabled integration tests therefore commit rows for real.\n- lib/harness/run/test_db_isolation.ex:16 injects MIX_TEST_PARTITION, but harness's own config never reads it, and a URL would override it anyway.\nSo any `mix test --include integration` run by an implementer, reviewer or audit seat on the production host, dogfooding harness itself, writes to harness_runtime.\n\nPremise unverified — confirm before building on it: which process actually wrote the rows (an agent seat under harness.service vs an operator shell on the host with the service env exported). The timing matches the Task 444 run run-1789896419787-da2364ed on 2026-09-20 (commits 64405ed6/1d3088a4) and the 1c075ad4 comment's 2026-09-20/21 window, but no journal evidence ties them together. The guard is correct either way.\n\nWhy it matters: fixture projects in the production registry are swept by the hourly Maintenance tick into source_unavailable failures (per the 1c075ad4 comment). Any repo-enabled test can also mutate or delete real run_records, settings or projects. This is the most damaging class of test leak for a self-hosted orchestrator.\n",
       "created_at": "2026-09-29",
+      "done_at": "2026-12-22",
       "scored_at": "2026-09-29",
+      "implemented": "MIX_ENV=test aborts on any non-_test database; agent, audit and suite-health children no longer inherit HARNESS_DATABASE_URL/HARNESS_DB_NAME; config/test.exs honours MIX_TEST_PARTITION; maintenance tests purge committed rows. Operator cleanup of harness_runtime executed 2026-12-22.",
       "cross_repo": []
     },
     {
