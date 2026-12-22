@@ -302,3 +302,21 @@ Re-open this analysis if any becomes true:
 - DRAM prices normalize toward 2024 levels, reviving the self-build option
 - The target is reinstalled on a kernel ≥ 6.9 with a distro shipping `dm-vdo`
   (still would not change the reflink recommendation)
+
+## Removing leaked test fixtures from the runtime database (Task 464)
+
+Until Task 464, suite health ran harness's integration tests against
+`harness_runtime`. An operator removes the leftovers once, after the fix is
+deployed. The dispatched agent never runs this. Selectors, all exact by name shape:
+
+| Table | Selector |
+|---|---|
+| `projects` | `name ~ '^maintenance-queue-<uuid>$'` (source `{:local, "/tmp/maintenance-queue"}`) |
+| `maintenance_documents` | `id` = `settings/<name>` or `progress/<name>`, or `data->>'project'` = `<name>` |
+| `maintenance_documents` | `kind = 'restart-test'` with data `{"model": "pinned", "source_revision": "abc"}` |
+| `oban_jobs` | `args->>'project'` or `args->>'project_name'` = `<name>`, not `executing` |
+| `suite_health_results`, `dep_freshness_snapshots` | `project_name` = `<name>` |
+
+Where `<uuid>` is `[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}`. Export the matching rows
+first, delete in one transaction, then restart `harness.service`: the running
+`ProjectRegistry` still holds the projects in memory.

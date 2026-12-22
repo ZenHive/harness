@@ -97,14 +97,9 @@ defmodule Harness.SuiteHealth.Runner do
     runner.(cmd, args, worktree_path, env)
   end
 
-  @spec command_env(Project.t(), String.t()) :: [{String.t(), String.t()}]
+  @spec command_env(Project.t(), String.t()) :: [{String.t(), String.t() | nil}]
   defp command_env(%Project{} = project, "mix") do
-    base = [{"MIX_ENV", "test"}]
-
-    case TestDbIsolation.env_name(project) do
-      {:ok, name} -> base ++ [{name, @health_partition}]
-      :disabled -> base
-    end
+    TestDbIsolation.suite_env(project, @health_partition)
   end
 
   defp command_env(_project, _cmd), do: []

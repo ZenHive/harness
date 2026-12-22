@@ -22,12 +22,31 @@ defmodule Harness.Run.TestDbIsolation do
   @template_source File.read!(@template_path)
   @partition_source File.read!(@partition_path)
 
+  # Harness's own database selectors. A dogfooding seat inherits them from the
+  # service environment, where they name the runtime ledger (Task 464).
+  @operator_db_scrubs %{"HARNESS_DATABASE_URL" => false, "HARNESS_DB_NAME" => false}
+
+  @doc "Port env payload that hides the operator's harness database from a child."
+  @spec operator_db_scrubs() :: %{String.t() => false}
+  def operator_db_scrubs, do: @operator_db_scrubs
+
+  @doc "Mix env for suite health: test mode, operator database hidden, partition set when enabled."
+  @spec suite_env(Project.t(), String.t()) :: [{String.t(), String.t() | nil}]
+  def suite_env(%Project{} = project, partition) when is_binary(partition) do
+    base = [{"MIX_ENV", "test"} | Enum.map(@operator_db_scrubs, fn {key, false} -> {key, nil} end)]
+
+    case env_name(project) do
+      {:ok, name} -> base ++ [{name, partition}]
+      :disabled -> base
+    end
+  end
+
   @doc false
   @spec env(Project.t(), String.t()) :: %{optional(String.t()) => String.t() | false}
   def env(%Project{} = project, run_id) when is_binary(run_id) do
     case env_name(project) do
-      {:ok, name} -> %{name => suffix(project, run_id)}
-      :disabled -> %{@default_env => false}
+      {:ok, name} -> Map.put(@operator_db_scrubs, name, suffix(project, run_id))
+      :disabled -> Map.put(@operator_db_scrubs, @default_env, false)
     end
   end
 
@@ -186,6 +205,7 @@ defmodule Harness.Run.TestDbIsolation do
   @spec cmd_env(map(), String.t(), String.t()) :: [{String.t(), String.t() | nil}]
   defp cmd_env(extra_env, name, partition) do
     extra_env
+    |> Map.merge(@operator_db_scrubs)
     |> Map.merge(%{name => partition, "MIX_ENV" => "test"})
     |> Enum.map(fn
       {key, false} -> {key, nil}

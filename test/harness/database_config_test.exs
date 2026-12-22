@@ -2,7 +2,7 @@ defmodule Harness.DatabaseConfigTest do
   use ExUnit.Case, async: false
 
   @variables ~w(HARNESS_DATABASE_URL DATABASE_URL HARNESS_DB_NAME HARNESS_DB_USER
-                HARNESS_DB_HOST HARNESS_DB_PASSWORD PGHOST PGUSER PGPASSWORD PGPORT USER)
+                HARNESS_DB_HOST HARNESS_DB_PASSWORD MIX_TEST_PARTITION PGHOST PGUSER PGPASSWORD PGPORT USER)
 
   setup do
     previous = Map.new(@variables, &{&1, System.get_env(&1)})
@@ -87,10 +87,47 @@ defmodule Harness.DatabaseConfigTest do
     assert_raise ArgumentError, fn -> database_config() end
   end
 
-  defp database_config do
+  describe "MIX_ENV=test guard" do
+    test "defaults to harness_test and honours MIX_TEST_PARTITION" do
+      assert database_config(:test)[:database] == "harness_test"
+      System.put_env("MIX_TEST_PARTITION", "_h_abc123")
+      assert database_config(:test)[:database] == "harness_test_h_abc123"
+      assert database_config(:dev)[:database] == "harness_dev"
+    end
+
+    test "refuses every selector that resolves to a non-test database, naming it" do
+      for {variable, value} <- [
+            {"HARNESS_DATABASE_URL", "ecto://harness@localhost/harness_runtime"},
+            {"DATABASE_URL", "ecto://harness@localhost/harness_runtime?pool_size=2"},
+            {"HARNESS_DATABASE_URL", "ecto://harness@localhost/harness_test?database=harness_runtime"},
+            {"HARNESS_DB_NAME", "harness_runtime"}
+          ] do
+        System.put_env(variable, value)
+        error = assert_raise RuntimeError, fn -> database_config(:test) end
+        assert error.message =~ variable
+        assert error.message =~ ~s("harness_runtime")
+        System.delete_env(variable)
+      end
+    end
+
+    test "a partition suffix does not legitimise a runtime database" do
+      System.put_env(%{"MIX_TEST_PARTITION" => "_h_x", "HARNESS_DB_NAME" => "harness_runtime_h_x"})
+      assert_raise RuntimeError, fn -> database_config(:test) end
+    end
+
+    test "accepts explicit test databases, with or without the partition" do
+      System.put_env(%{"MIX_TEST_PARTITION" => "_h_x", "HARNESS_DB_NAME" => "custom_test_h_x"})
+      assert database_config(:test)[:database] == "custom_test_h_x"
+      url = "ecto://harness@localhost/other_test"
+      System.put_env("HARNESS_DATABASE_URL", url)
+      assert database_config(:test) == [url: url]
+    end
+  end
+
+  defp database_config(env \\ :dev) do
     "../../config/runtime.exs"
     |> Path.expand(__DIR__)
-    |> Config.Reader.read!(env: :dev, target: :host)
+    |> Config.Reader.read!(env: env, target: :host)
     |> Keyword.fetch!(:harness)
     |> Keyword.fetch!(Harness.Repo)
   end

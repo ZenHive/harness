@@ -106,14 +106,9 @@ defmodule Harness.SuiteHealth.Bootstrap do
     end
   end
 
-  @spec test_env(Project.t()) :: [{String.t(), String.t()}]
+  @spec test_env(Project.t()) :: [{String.t(), String.t() | nil}]
   defp test_env(%Project{} = project) do
-    base = [{"MIX_ENV", "test"}]
-
-    case TestDbIsolation.env_name(project) do
-      {:ok, name} -> base ++ [{name, @health_partition}]
-      :disabled -> base
-    end
+    TestDbIsolation.suite_env(project, @health_partition)
   end
 
   @doc false
