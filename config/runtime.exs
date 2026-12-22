@@ -2,6 +2,10 @@ import Config
 
 alias Harness.Dashboard.Endpoint
 
+# MIX_TEST_PARTITION is honoured in test only: agent runs and suite health set it
+# so concurrent suites on one host get distinct databases (Task 320).
+test_partition = if config_env() == :test, do: System.get_env("MIX_TEST_PARTITION", ""), else: ""
+
 database_config =
   case System.get_env("HARNESS_DATABASE_URL") || System.get_env("DATABASE_URL") do
     nil ->
@@ -27,7 +31,7 @@ database_config =
         end
 
       base = [
-        database: System.get_env("HARNESS_DB_NAME") || "harness_#{config_env()}",
+        database: System.get_env("HARNESS_DB_NAME") || "harness_#{config_env()}#{test_partition}",
         username:
           System.get_env("HARNESS_DB_USER") || System.get_env("PGUSER") ||
             System.get_env("USER") || "postgres",
@@ -42,6 +46,32 @@ database_config =
     url ->
       [url: url]
   end
+
+# The suite commits real rows, so it must never reach a runtime ledger through an
+# inherited operator URL (Task 464). Abort here, before the app or any test boots.
+if config_env() == :test do
+  source = Enum.find(~w(HARNESS_DATABASE_URL DATABASE_URL HARNESS_DB_NAME), "MIX_TEST_PARTITION", &System.get_env/1)
+
+  # A URL can name the database in its path and override it in its query.
+  databases =
+    case database_config[:url] do
+      nil ->
+        [database_config[:database]]
+
+      url ->
+        uri = URI.parse(url)
+        override = (uri.query || "") |> URI.decode_query() |> Map.get("database")
+        [uri.path |> to_string() |> String.trim_leading("/") |> URI.decode() | List.wrap(override)]
+    end
+
+  for database <- databases,
+      not String.ends_with?(database, "_test"),
+      not (test_partition != "" and String.ends_with?(database, "_test" <> test_partition)) do
+    raise "refusing to run MIX_ENV=test against database #{inspect(database)} from #{source}: " <>
+            "the name must end in _test (plus MIX_TEST_PARTITION, if set). " <>
+            "Unset #{source} or point it at a test database."
+  end
+end
 
 config :harness, Harness.Repo, database_config
 

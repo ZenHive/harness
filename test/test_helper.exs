@@ -49,6 +49,14 @@ end
   )
 
 ExUnit.start()
+
+# DB-backed tests run against this run's own `_test` database (runtime.exs
+# refuses any other). Agent seats get a fresh MIX_TEST_PARTITION, so nothing has
+# created that database yet: provision it when integration tests are requested.
+if Enum.any?(ExUnit.configuration()[:include], &(&1 == :integration or match?({:integration, _}, &1))) do
+  Harness.TestDatabase.provision!()
+end
+
 ExUnit.after_suite(&GitFixture.cleanup_suite_root(fixture_root, &1))
 
 # Integration tests drive real external agent CLIs (e.g. `claude`) — slow,

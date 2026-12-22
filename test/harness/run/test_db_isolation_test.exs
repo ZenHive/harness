@@ -21,6 +21,8 @@ defmodule Harness.Run.TestDbIsolationTest do
 
     test "uses Phoenix's default MIX_TEST_PARTITION env with a DB-safe run suffix" do
       assert TestDbIsolation.env(@project, "run-1781945210210-a54845d6") == %{
+               "HARNESS_DATABASE_URL" => false,
+               "HARNESS_DB_NAME" => false,
                "MIX_TEST_PARTITION" => "_h_a54845d6"
              }
     end
@@ -28,19 +30,17 @@ defmodule Harness.Run.TestDbIsolationTest do
     test "uses a project-specific env var name" do
       project = %{@project | test_db_isolation_env: "APP_TEST_PARTITION"}
 
-      assert TestDbIsolation.env(project, "run-1781945210211-c001d00d") == %{
-               "APP_TEST_PARTITION" => "_h_c001d00d"
-             }
+      assert TestDbIsolation.env(project, "run-1781945210211-c001d00d") ==
+               Map.put(TestDbIsolation.operator_db_scrubs(), "APP_TEST_PARTITION", "_h_c001d00d")
     end
 
     test "sanitizes suffix characters that are unsafe in database names" do
-      assert TestDbIsolation.env(@project, "run-branch/foo.bar") == %{
-               "MIX_TEST_PARTITION" => "_h_branch_foo_bar"
-             }
+      assert TestDbIsolation.env(@project, "run-branch/foo.bar") ==
+               Map.put(TestDbIsolation.operator_db_scrubs(), "MIX_TEST_PARTITION", "_h_branch_foo_bar")
     end
 
     test "honors explicit opt-outs" do
-      scrub = %{"MIX_TEST_PARTITION" => false}
+      scrub = Map.put(TestDbIsolation.operator_db_scrubs(), "MIX_TEST_PARTITION", false)
 
       assert TestDbIsolation.env(%{@project | test_db_isolation_env: false}, "run-a") == scrub
       assert TestDbIsolation.env(%{@project | test_db_isolation_env: :none}, "run-a") == scrub
@@ -50,7 +50,7 @@ defmodule Harness.Run.TestDbIsolationTest do
 
     test "handles empty and punctuation-only run identifiers" do
       for id <- ["", "---", "run-///"] do
-        assert TestDbIsolation.env(@project, id) == %{"MIX_TEST_PARTITION" => "_h_run"}
+        assert %{"MIX_TEST_PARTITION" => "_h_run"} = TestDbIsolation.env(@project, id)
       end
 
       assert TestDbIsolation.env_name(%{@project | test_db_isolation_env: " APP_PARTITION "}) == {:ok, "APP_PARTITION"}
@@ -135,8 +135,14 @@ defmodule Harness.Run.TestDbIsolationTest do
       System.put_env("PATH", fake_bin <> ":" <> old_path)
       System.put_env("HARNESS_DROP_CAPTURE", capture)
       System.put_env("HARNESS_DROP_BEHAVIOR", "ok")
+      operator_url = System.get_env("HARNESS_DATABASE_URL")
+      System.put_env("HARNESS_DATABASE_URL", "ecto://localhost/harness_runtime")
 
       on_exit(fn ->
+        if operator_url,
+          do: System.put_env("HARNESS_DATABASE_URL", operator_url),
+          else: System.delete_env("HARNESS_DATABASE_URL")
+
         System.put_env("PATH", old_path)
         System.delete_env("HARNESS_DROP_CAPTURE")
         System.delete_env("HARNESS_DROP_BEHAVIOR")
@@ -150,6 +156,7 @@ defmodule Harness.Run.TestDbIsolationTest do
       assert capture_contents =~ "run --no-start"
       assert capture_contents =~ "MIX_ENV=test"
       assert capture_contents =~ "APP_TEST_PARTITION=_h_deadbeef"
+      assert capture_contents =~ "HARNESS_DATABASE_URL=\n"
     end
 
     test "teardown_partition no-ops when isolation is opted out", %{tmp_dir: dir} do
@@ -230,6 +237,7 @@ defmodule Harness.Run.TestDbIsolationTest do
     {
       printf '%s %s\\n' "$1" "$2"
       printf 'MIX_ENV=%s\\n' "$MIX_ENV"
+      printf 'HARNESS_DATABASE_URL=%s\\n' "$HARNESS_DATABASE_URL"
       printf 'APP_TEST_PARTITION=%s\\n' "$APP_TEST_PARTITION"
       printf 'MIX_TEST_PARTITION=%s\\n' "$MIX_TEST_PARTITION"
     } > "$HARNESS_DROP_CAPTURE"

@@ -10,9 +10,7 @@ defmodule Harness.Insights.RestartTest do
   @moduletag :integration
 
   test "committed observation progress and revisions survive a Repo process restart" do
-    assert String.starts_with?(System.get_env("HARNESS_DB_NAME", ""), "harness_insights_"),
-           "Use an isolated database: createdb harness_insights_test; env -u HARNESS_DATABASE_URL -u DATABASE_URL HARNESS_DB_NAME=harness_insights_test MIX_ENV=test mix ecto.migrate. See docs/verification/run-insights/README.md."
-
+    # Commits for real; runtime.exs guarantees a `_test` database (Task 464).
     start_supervised!(Repo)
     Sandbox.mode(Repo, :auto)
     old = Application.get_env(:harness, :repo_enabled)

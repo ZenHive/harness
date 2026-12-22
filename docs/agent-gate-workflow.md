@@ -50,6 +50,11 @@ defaulting to `MIX_TEST_PARTITION`. Phoenix/Ecto projects generated with the def
 `%Harness.Project{test_db_isolation_env: "NAME"}`, and non-DB/self-isolating projects
 set it to `false` or `"none"`.
 
+The same environment hides harness's own `HARNESS_DATABASE_URL` and `HARNESS_DB_NAME`,
+which name the runtime ledger on a service node (Task 464). As a backstop, harness's
+`config/runtime.exs` aborts under `MIX_ENV=test` unless the database name ends in `_test`
+(plus the partition suffix).
+
 This restores the per-worktree test DB provisioning that Task 145 added and the
 2026-06-03 agent-gate rebuild deleted with `Harness.Verification` / `CheckStack`.
 Without it, concurrent worktree runs of the same project shared one test DB while

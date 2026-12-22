@@ -55,6 +55,8 @@ defmodule Harness.SuiteHealth.RunnerTest do
 
     assert_received {:created, env}
     assert {"MIX_TEST_PARTITION", "_h_suite_health"} in env
+    assert {"HARNESS_DATABASE_URL", nil} in env
+    assert {"HARNESS_DB_NAME", nil} in env
     assert_drop_invoked(capture)
   end
 

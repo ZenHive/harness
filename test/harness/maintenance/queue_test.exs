@@ -8,8 +8,18 @@ defmodule Harness.Maintenance.QueueTest do
   alias Harness.Maintenance.Worker
   alias Harness.ProjectFixture
   alias Harness.ProjectRegistry
+  alias Harness.TestDatabase
 
   @moduletag :integration
+
+  setup_all do
+    before = TestDatabase.maintenance_row_count("maintenance-queue-")
+
+    on_exit(fn ->
+      assert TestDatabase.maintenance_row_count("maintenance-queue-") == before,
+             "queue tests left maintenance-queue-* rows behind"
+    end)
+  end
 
   setup do
     old = Application.get_env(:harness, :repo_enabled)
@@ -20,12 +30,10 @@ defmodule Harness.Maintenance.QueueTest do
     :ok = ProjectRegistry.register(ProjectFixture.from_repo("/tmp/maintenance-queue", name: name))
 
     on_exit(fn ->
-      # Unregister BEFORE restoring repo_enabled: ProjectRegistry.Persistence.delete/1
-      # is a no-op once the repo is disabled, so the reverse order leaves the row in
-      # the live `projects` table. Fourteen `maintenance-queue-<uuid>` projects leaked
-      # that way (2026-09-20/21) and the Maintenance tick then swept them hourly into
-      # `source_unavailable` failures.
-      ProjectRegistry.unregister(name)
+      # The supervised Repo is already down here, so the purge starts its own.
+      # Leaked fixtures get swept hourly by a live Maintenance tick (Task 464).
+      TestDatabase.with_repo(fn -> ProjectRegistry.unregister(name) end)
+      TestDatabase.purge_maintenance_project(name)
       Application.put_env(:harness, :repo_enabled, old)
     end)
 

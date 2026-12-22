@@ -66,6 +66,7 @@ defmodule Harness.Audit do
   alias Harness.Project
   alias Harness.ResultStore
   alias Harness.Run.LogRecord
+  alias Harness.Run.TestDbIsolation
   alias Harness.SettingsStore
   alias Harness.Worktree
 
@@ -458,7 +459,7 @@ defmodule Harness.Audit do
       rule_content: AgentRules.render_for_languages(project.languages),
       permission_mode: :autonomous,
       adapter_opts: request[:auditor_opts] || [],
-      env: Harness.RmapPath.ensure_agent_env(%{})
+      env: Harness.RmapPath.ensure_agent_env(TestDbIsolation.operator_db_scrubs())
     }
   end
 
